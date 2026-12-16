@@ -1,2 +1,19 @@
+# Diretorios locais e arquivos de teste
 /arquivo_temp/
+arquivos_testes/
+
+# Python / Testes
 .venv/
+__pycache__/
+*.py[cod]
+.pytest_cache/
+.ruff_cache/
+
+# Frontend (Vue / Vite / Node)
+node_modules/
+dist/
+
+# Variaveis de ambiente e logs
+.env
+.env.local
+*.log

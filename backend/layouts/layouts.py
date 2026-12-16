@@ -1,74 +1,97 @@
-dtype_mg = {
-    "EAN": str,
-    "DESCRIÇÃO" : str,
-    "NCM_antigo" : str,
-    "NCM_Valido" : str,
-    "EX" : str,
-    "% do IVA" : float,
-    "ALIQUOTA_ICMS": float,
-    "REDUCAO_ICMS": float,
-    "CST_ICMS": str,
-    "ALIQUOTA_PIS": float,
-    "CST_PIS": str,
-    "ALIQUOTA_COFINS": float,
-    "CST_COFINS": str,
-    "NATUREZA RECEITA": str,
+"""Definicoes de layout e mapeamentos das planilhas da contabilidade (MG) e do ERP."""
 
+from typing import Final
+
+# Grupos de cabecalho da planilha da contabilidade que devem ser ignorados na v3
+GRUPOS_IGNORADOS_MG: Final[tuple[str, ...]] = (
+    "IBS / CBS",
+    "IBS/CBS",
+    "REFORMA TRIBUTARIA",
+)
+
+# Mapa (grupo_linha_2_normalizado, subcoluna_linha_3_normalizada) -> nome canonico interno.
+# Aceita pequenas variacoes na posicao do titulo (ex.: linha 2 ou linha 3) para maior robustez.
+MAPA_CABECALHO_MG: Final[dict[tuple[str, str], str]] = {
+    # Identificacao do produto
+    ("", "COD. EAN"): "EAN",
+    ("", "COD EAN"): "EAN",
+    ("", "EAN"): "EAN",
+    ("", "DESCRICAO"): "DESCRICAO",
+    ("", "NCM"): "NCM_ANTIGO",
+    # Classificacao NCM / EX TIPI (normalmente na linha 2, linha 3 vazia)
+    ("NCM VALIDADO", ""): "NCM_VALIDADO",
+    ("", "NCM VALIDADO"): "NCM_VALIDADO",
+    ("NCM VALIDADO", "NCM VALIDADO"): "NCM_VALIDADO",
+    ("EX TIPI", ""): "EX_TIPI",
+    ("", "EX TIPI"): "EX_TIPI",
+    ("EX TIPI", "EX TIPI"): "EX_TIPI",
+    # Bloco ICMS - SAIDA
+    ("ICMS - SAIDA", "% DO IVA"): "IVA",
+    ("ICMS - SAIDA", "ALIQUOTA"): "ALIQUOTA_ICMS",
+    ("ICMS - SAIDA", "REDUCAO"): "REDUCAO_ICMS",
+    ("ICMS - SAIDA", "CST"): "CST_ICMS",
+    ("ICMS - SAIDA", "CBENEF"): "CBENEF",
+    # CEST opcional (geralmente apos cBenef sob ICMS - SAIDA, mas aceitamos tambem isolado)
+    ("ICMS - SAIDA", "CEST"): "CEST",
+    ("CEST", ""): "CEST",
+    ("", "CEST"): "CEST",
+    ("CEST", "CEST"): "CEST",
+    # Bloco PIS - SAIDA
+    ("PIS - SAIDA", "ALIQUOTA"): "ALIQUOTA_PIS",
+    ("PIS - SAIDA", "CST"): "CST_PIS",
+    # Bloco COFINS - SAIDA
+    ("COFINS - SAIDA", "ALIQUOTA"): "ALIQUOTA_COFINS",
+    ("COFINS - SAIDA", "CST"): "CST_COFINS",
+    # Bloco TAB-EFD CONTRIBUICOES
+    ("TAB-EFD CONTRIBUICOES", "NATUREZA RECEITA"): "NATUREZA_RECEITA",
+    ("", "NATUREZA RECEITA"): "NATUREZA_RECEITA",
 }
 
-dtype_controller = {
-    "PRODUTO_ATIVO": str,
-    "EAN": str,
-    "PR_NOME": str,
-    "EI_CST": str,
-    "EI_ALQ": float,
-    "EI_RBC": float,
-    "MVA_PAUTA": float,
-    "MVA": float,
-    "SNC_CST": str,
-    "SNC_ALQ": float,
-    "SNC_RBC": float,
-    "NCM": str,
-    "NCM_EX": str,
-    "PIS_CST_E": str,
-    "PIS_ALQ_E": float,
-    "COFINS_CST_E": str,
-    "COFINS_ALQ_E": float,
-    "PIS_CST_S": str,
-    "PIS_ALQ_S": float,
-    "COFINS_CST_S": str,
-    "COFINS_ALQ_S": float,
-    "COD_NATUREZA_CREDITO": str,
-    "COD_NATUREZA_RECEITA": str,
-    "IPI_VALOR": str,
-    "UF_FCP": str,
-    "ALQ_FCP": float,
-    "ALQ_FCPST": float,
-    "CEST_E": str,
-    "EI_CBENEF": str,
-    "CEST_S": str,
-    "SNC_CBENEF": str,
-}
-
-CAMPOS_OBRIGATORIOS_MG = [
+# Campos canonicos obrigatorios na planilha da contabilidade.
+# CEST e DESCRICAO/NCM_ANTIGO sao opcionais no cabecalho (CEST ausente gera inconsistencia apenas em CST 60).
+CAMPOS_OBRIGATORIOS_MG: Final[list[str]] = [
     "EAN",
     "NCM_VALIDADO",
-    "EX",
-    "% do IVA",
-    "CST_ICMS",
+    "EX_TIPI",
+    "IVA",
     "ALIQUOTA_ICMS",
     "REDUCAO_ICMS",
-    "CST_PIS",
-    "ALIQUOTA_PIS",
-    "CST_COFINS",
-    "ALIQUOTA_COFINS",
-    # "CEST",
+    "CST_ICMS",
     "CBENEF",
-    "NATUREZA RECEITA"
+    "ALIQUOTA_PIS",
+    "CST_PIS",
+    "ALIQUOTA_COFINS",
+    "CST_COFINS",
+    "NATUREZA_RECEITA",
 ]
 
-CAMPOS_OBRIGATORIOS_CONTROLLER = [
+# Descricao amigavel de onde cada campo obrigatorio e esperado na planilha original da contabilidade
+ROTULOS_ORIGINAIS_MG: Final[dict[str, str]] = {
+    "EAN": "Cod. Ean",
+    "NCM_VALIDADO": "NCM VALIDADO",
+    "EX_TIPI": "EX TIPI",
+    "IVA": "ICMS - SAIDA > % do IVA",
+    "ALIQUOTA_ICMS": "ICMS - SAIDA > ALIQUOTA",
+    "REDUCAO_ICMS": "ICMS - SAIDA > REDUCAO",
+    "CST_ICMS": "ICMS - SAIDA > CST",
+    "CBENEF": "ICMS - SAIDA > cBenef",
+    "ALIQUOTA_PIS": "PIS - SAIDA > ALIQUOTA",
+    "CST_PIS": "PIS - SAIDA > CST",
+    "ALIQUOTA_COFINS": "COFINS - SAIDA > ALIQUOTA",
+    "CST_COFINS": "COFINS - SAIDA > CST",
+    "NATUREZA_RECEITA": "TAB-EFD CONTRIBUICOES > NATUREZA RECEITA",
+}
+
+CAMPOS_OPCIONAIS_MG: Final[list[str]] = [
+    "DESCRICAO",
+    "NCM_ANTIGO",
+    "CEST",
+]
+
+# Campos obrigatorios na planilha exportada do ERP (mantendo E_CEST e S_CEST conforme layout real)
+CAMPOS_OBRIGATORIOS_ERP: Final[list[str]] = [
     "PRODUTO_ATIVO",
+    "PRODUTO",
     "EAN",
     "PR_NOME",
     "EI_CST",
@@ -95,8 +118,36 @@ CAMPOS_OBRIGATORIOS_CONTROLLER = [
     "UF_FCP",
     "ALQ_FCP",
     "ALQ_FCPST",
-    "CEST_E",
+    "E_CEST",
     "EI_CBENEF",
-    "CEST_S",
+    "S_CEST",
+    "SNC_CBENEF",
+]
+
+# Alias temporario de compatibilidade com a rota legada ate a refatoracao da API (Tarefa 4)
+CAMPOS_OBRIGATORIOS_CONTROLLER: Final[list[str]] = CAMPOS_OBRIGATORIOS_ERP
+
+# Colunas do ERP que devem ser preservadas como texto para nao perder zeros a esquerda
+COLUNAS_TEXTO_ERP: Final[list[str]] = [
+    "PRODUTO_ATIVO",
+    "PRODUTO",
+    "EAN",
+    "EAN2",
+    "PR_NOME",
+    "EI_CST",
+    "SNC_CST",
+    "NCM",
+    "NCM_EX",
+    "PIS_CST_E",
+    "COFINS_CST_E",
+    "PIS_CST_S",
+    "COFINS_CST_S",
+    "COD_NATUREZA_CREDITO",
+    "COD_NATUREZA_RECEITA",
+    "CODIGO_DESTINO",
+    "UF_FCP",
+    "E_CEST",
+    "EI_CBENEF",
+    "S_CEST",
     "SNC_CBENEF",
 ]
