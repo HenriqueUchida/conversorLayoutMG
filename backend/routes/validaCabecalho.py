@@ -1,42 +1,66 @@
-from fastapi import APIRouter, UploadFile, File
-from fastapi import HTTPException
-import pandas as pd
+"""Rota de validacao de cabecalho das planilhas MG e ERP."""
 
-from services.validador import validar_cabecalho
-from layouts.layouts import (
-    CAMPOS_OBRIGATORIOS_MG,
-    CAMPOS_OBRIGATORIOS_CONTROLLER
-)
+from fastapi import APIRouter, File, HTTPException, UploadFile
+
+from schemas import ValidacaoLayoutResponse
+from services.leitura import ErroLeituraPlanilha, validar_layout_erp, validar_layout_mg
 
 router = APIRouter()
 
 
-@router.post("/validar_layout")
-async def validar_layout(
+def _ler_bytes_upload(arquivo: UploadFile, rotulo: str) -> bytes:
+    conteudo = arquivo.file.read()
+    if not conteudo:
+        raise HTTPException(
+            status_code=400,
+            detail=f"O arquivo enviado para a planilha {rotulo} está vazio.",
+        )
+    return conteudo
+
+
+@router.post("/validar-layout", response_model=ValidacaoLayoutResponse)
+def validar_layout(
     arquivo_mg: UploadFile = File(...),
-    arquivo_controller: UploadFile = File(...)
-):
+    arquivo_erp: UploadFile = File(...),
+) -> ValidacaoLayoutResponse:
+    """Valida os cabecalhos das planilhas da contabilidade (MG) e do ERP."""
+    bytes_mg = _ler_bytes_upload(arquivo_mg, "da contabilidade (MG)")
+    bytes_erp = _ler_bytes_upload(arquivo_erp, "do ERP")
 
-    df_mg = pd.read_excel(arquivo_mg.file, nrows=0)
-    df_controller = pd.read_excel(arquivo_controller.file, nrows=0)
+    try:
+        faltantes_mg, possui_cest = validar_layout_mg(bytes_mg)
+    except ErroLeituraPlanilha as exc:
+        raise HTTPException(
+            status_code=400,
+            detail=f"Planilha da contabilidade (MG) inválida: {exc}",
+        ) from exc
 
-    faltantes_mg = validar_cabecalho(
-        df_mg.columns,
-        CAMPOS_OBRIGATORIOS_MG
+    try:
+        faltantes_erp = validar_layout_erp(bytes_erp)
+    except ErroLeituraPlanilha as exc:
+        raise HTTPException(
+            status_code=400,
+            detail=f"Planilha do ERP inválida: {exc}",
+        ) from exc
+
+    if faltantes_mg or faltantes_erp:
+        raise HTTPException(
+            status_code=422,
+            detail={
+                "mensagem": "Cabeçalho inválido em uma ou mais planilhas.",
+                "mg": faltantes_mg,
+                "erp": faltantes_erp,
+            },
+        )
+
+    mensagem = (
+        "Layout das duas planilhas validado com sucesso."
+        if possui_cest
+        else "Layout validado com sucesso (planilha da contabilidade sem coluna CEST — itens CST 60 serão listados como inconsistências)."
     )
 
-    faltantes_controller = validar_cabecalho(
-        df_controller.columns,
-        CAMPOS_OBRIGATORIOS_CONTROLLER
+    return ValidacaoLayoutResponse(
+        sucesso=True,
+        mensagem=mensagem,
+        possui_coluna_cest=possui_cest,
     )
-
-    if faltantes_mg or faltantes_controller:
-        raise HTTPException (
-            status_code = 422,
-            detail= {"mg": faltantes_mg, "controller": faltantes_controller}
-        )   
-
-    return {
-        "sucesso": True,
-        "mensagem": "Layout das duas planilhas validado com sucesso."
-    }

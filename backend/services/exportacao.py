@@ -1,5 +1,6 @@
 """Exportacao dos arquivos finais em CSV (layout ERP) e XLSX (via xlsxwriter)."""
 
+from concurrent.futures import ThreadPoolExecutor
 from datetime import datetime
 from io import BytesIO
 from pathlib import Path
@@ -55,35 +56,57 @@ def exportar_resultado_para_diretorio(
     diretorio: Path,
     sufixo_data: str | None = None,
 ) -> dict[str, Path]:
-    """Exporta os 5 arquivos de saida (CSV + 4 XLSX) para o diretorio informado."""
+    """Exporta os 5 arquivos de saida (CSV + 4 XLSX) em paralelo para o diretorio informado."""
     diretorio.mkdir(parents=True, exist_ok=True)
     data_str = sufixo_data if sufixo_data is not None else datetime.now().strftime("%d%m%Y")
     sufixo = f"_{data_str}" if data_str else ""
 
-    caminhos: dict[str, Path] = {
-        "cadastro_atualizado_csv": salvar_csv(
-            resultado.df_atualizados,
-            diretorio / f"cadastro_atualizado{sufixo}.csv",
+    tarefas = {
+        "cadastro_atualizado_csv": (
+            salvar_csv,
+            (resultado.df_atualizados, diretorio / f"cadastro_atualizado{sufixo}.csv"),
         ),
-        "cadastro_atualizado_xlsx": salvar_xlsx(
-            resultado.df_atualizados,
-            diretorio / f"cadastro_atualizado{sufixo}.xlsx",
-            nome_aba="Cadastro Atualizado",
+        "cadastro_atualizado_xlsx": (
+            salvar_xlsx,
+            (
+                resultado.df_atualizados,
+                diretorio / f"cadastro_atualizado{sufixo}.xlsx",
+                "Cadastro Atualizado",
+            ),
         ),
-        "serao_alterados_xlsx": salvar_xlsx(
-            resultado.df_serao_alterados,
-            diretorio / f"serao_alterados{sufixo}.xlsx",
-            nome_aba="Antes x Depois",
+        "serao_alterados_xlsx": (
+            salvar_xlsx,
+            (
+                resultado.df_serao_alterados,
+                diretorio / f"serao_alterados{sufixo}.xlsx",
+                "Antes x Depois",
+            ),
         ),
-        "nao_alterados_xlsx": salvar_xlsx(
-            resultado.df_nao_alterados,
-            diretorio / f"nao_alterados{sufixo}.xlsx",
-            nome_aba="Nao Atualizados",
+        "nao_alterados_xlsx": (
+            salvar_xlsx,
+            (
+                resultado.df_nao_alterados,
+                diretorio / f"nao_alterados{sufixo}.xlsx",
+                "Nao Atualizados",
+            ),
         ),
-        "inconsistencias_xlsx": salvar_xlsx(
-            resultado.df_inconsistencias,
-            diretorio / f"inconsistencias{sufixo}.xlsx",
-            nome_aba="Inconsistencias",
+        "inconsistencias_xlsx": (
+            salvar_xlsx,
+            (
+                resultado.df_inconsistencias,
+                diretorio / f"inconsistencias{sufixo}.xlsx",
+                "Inconsistencias",
+            ),
         ),
     }
+
+    caminhos: dict[str, Path] = {}
+    with ThreadPoolExecutor(max_workers=5) as executor:
+        futuros = {
+            chave: executor.submit(func, *args)
+            for chave, (func, args) in tarefas.items()
+        }
+        for chave, futuro in futuros.items():
+            caminhos[chave] = futuro.result()
+
     return caminhos
