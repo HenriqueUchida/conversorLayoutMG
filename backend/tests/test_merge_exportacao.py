@@ -144,9 +144,11 @@ def test_merge_sobrescreve_saidas_absolutamente_herda_entradas_e_remove_produto(
     assert res.resumo.ativos_nao_alterados == 1
     assert res.resumo.total_inconsistencias == 0
 
-    # Coluna PRODUTO removida do arquivo final; extras do ERP preservadas
+    # Colunas PRODUTO e EAN2 removidas do arquivo final; layout oficial preservado
     assert "PRODUTO" not in res.df_atualizados.columns
-    assert {"PRODUTO_ATIVO", "CODIGO_DESTINO", "EAN2", "E_CEST", "S_CEST"}.issubset(
+    assert "EAN2" not in res.df_atualizados.columns
+    assert "EAN2" not in res.df_nao_alterados.columns
+    assert {"PRODUTO_ATIVO", "CODIGO_DESTINO", "E_CEST", "S_CEST"}.issubset(
         res.df_atualizados.columns
     )
 
@@ -319,6 +321,7 @@ def test_exportacao_gera_5_arquivos_preservando_zeros_e_formato_csv(tmp_path: Pa
     linhas_csv = csv_bytes.decode("utf-8").splitlines()
     cabecalho = linhas_csv[0].split(";")
     assert "PRODUTO" not in cabecalho
+    assert "EAN2" not in cabecalho
     assert "PRODUTO_ATIVO" in cabecalho
     assert "07891024146606" in linhas_csv[1]
     assert "01012100" in linhas_csv[1]

@@ -45,7 +45,7 @@ Registro das decisões de negócio, regras fiscais e escolhas técnicas/arquitet
 - **Produtos inativos (`PRODUTO_ATIVO = 'N'`)**: entram normalmente no arquivo final quando atualizados pela contabilidade; no resumo da aplicação, destacamos a contagem de produtos *ativos* que ficaram sem atualização.
 
 ### 1.5 Arquivos de saída
-1. **Cadastro atualizado (`.csv` e `.xlsx`)**: apenas registros íntegros que sofrerão alteração; mantém todas as colunas da planilha do ERP **eliminando apenas `PRODUTO`** (código interno) e colunas auxiliares (`EAN_MERGE`, etc.); todas as entradas herdadas do ERP (incluindo `E_CEST`); saídas atualizadas absolutamente pela MG (incluindo `S_CEST` e `SNC_CBENEF`); CSV separado por `;` com separador decimal `.` (mantendo padrão da v2).
+1. **Cadastro atualizado (`.csv` e `.xlsx`)**: apenas registros íntegros que sofrerão alteração; segue o layout oficial `COLUNAS_LAYOUT_FINAL_ERP` (32 colunas — eliminando `PRODUTO`, `EAN2` e colunas auxiliares como `EAN_MERGE`); todas as entradas herdadas do ERP (incluindo `E_CEST`); saídas atualizadas absolutamente pela MG (incluindo `S_CEST` e `SNC_CBENEF`); CSV separado por `;` com separador decimal `.` (mantendo padrão da v2).
 2. **`serao_alterados.xlsx`**: comparativo lado a lado (Antes × Depois) para validação humana antes da importação no ERP.
 3. **`nao_alterados.xlsx`**: produtos do ERP que não serão atualizados.
 4. **`inconsistencias.xlsx`**: consolidação de todas as rejeições (pré-merge e pós-merge) com coluna `PRODUTO` preenchida via ERP (sempre que o EAN existir no ERP) e coluna `MOTIVO` padronizada (conflitos de múltiplos EANs registrados como `"Mais de uma tributação para o mesmo produto"`, ordenados por `PRODUTO`), pronta para filtro e devolução à contabilidade.

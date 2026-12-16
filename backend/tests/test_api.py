@@ -291,7 +291,9 @@ def test_processar_fluxo_completo_e_downloads_incluindo_zip(client: TestClient):
     assert resp_csv.status_code == 200
     assert not resp_csv.content.startswith(b"\xef\xbb\xbf")
     csv_texto = resp_csv.content.decode("utf-8")
-    assert "PRODUTO;" not in csv_texto.splitlines()[0]
+    cabecalho_csv = csv_texto.splitlines()[0].split(";")
+    assert "PRODUTO" not in cabecalho_csv
+    assert "EAN2" not in cabecalho_csv
     assert "07891024146606" in csv_texto
     assert "01012100" in csv_texto
 

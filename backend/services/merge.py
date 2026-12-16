@@ -5,6 +5,7 @@ import re
 import numpy as np
 import pandas as pd
 
+from layouts.layouts import COLUNAS_LAYOUT_FINAL_ERP, COLUNAS_NAO_ALTERADOS_ERP
 from services.transform import gerar_ean_merge, limpar_serie_texto
 
 MOTIVO_CONFLITO_PRODUTO = "Mais de uma tributação para o mesmo produto"
@@ -319,19 +320,20 @@ def executar_merge_e_regras_pos_merge(
     df_ok_bruto = df_merged.loc[mask_ok_erp].copy()
     df_serao_alterados = _montar_serao_alterados(df_ok_bruto)
 
-    # 5. Arquivo final atualizado (sobrescrita absoluta das saidas; remove apenas coluna PRODUTO)
+    # 5. Arquivo final atualizado (sobrescrita absoluta das saidas; usa layout oficial sem PRODUTO e EAN2)
     df_atualizados_full = df_ok_bruto.copy()
     for col_erp in MAPA_SAIDA_MG_PARA_ERP.values():
         col_novo = f"{col_erp}_NOVO"
         if col_novo in df_atualizados_full.columns:
             df_atualizados_full[col_erp] = df_atualizados_full[col_novo]
 
-    colunas_finais = [c for c in colunas_erp_originais if c != "PRODUTO"]
+    colunas_finais = [c for c in COLUNAS_LAYOUT_FINAL_ERP if c in df_atualizados_full.columns]
     df_atualizados = _formatar_colunas_erp(df_atualizados_full[colunas_finais]).reset_index(drop=True)
 
-    # 6. Nao alterados (todos os produtos do ERP que nao entraram no arquivo final)
+    # 6. Nao alterados (mantem PRODUTO para referencia e descarta colunas excedentes como EAN2)
+    colunas_nao_alt = [c for c in COLUNAS_NAO_ALTERADOS_ERP if c in colunas_erp_originais]
     df_nao_alterados = _formatar_colunas_erp(
-        df_merged.loc[~mask_ok_erp, colunas_erp_originais]
+        df_merged.loc[~mask_ok_erp, colunas_nao_alt]
     ).reset_index(drop=True)
 
     # 7. Consolidacao de todas as inconsistencias

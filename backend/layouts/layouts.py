@@ -124,15 +124,55 @@ CAMPOS_OBRIGATORIOS_ERP: Final[list[str]] = [
     "SNC_CBENEF",
 ]
 
-# Alias temporario de compatibilidade com a rota legada ate a refatoracao da API (Tarefa 4)
-CAMPOS_OBRIGATORIOS_CONTROLLER: Final[list[str]] = CAMPOS_OBRIGATORIOS_ERP
+# Layout oficial de saida do arquivo final para importacao no ERP
+# (exclui PRODUTO - codigo interno - e EAN2 - coluna excedente do select)
+COLUNAS_LAYOUT_FINAL_ERP: Final[list[str]] = [
+    "PRODUTO_ATIVO",
+    "EAN",
+    "PR_NOME",
+    "EI_CST",
+    "EI_ALQ",
+    "EI_RBC",
+    "MVA_PAUTA",
+    "MVA",
+    "SNC_CST",
+    "SNC_ALQ",
+    "SNC_RBC",
+    "NCM",
+    "NCM_EX",
+    "PIS_CST_E",
+    "PIS_ALQ_E",
+    "COFINS_CST_E",
+    "COFINS_ALQ_E",
+    "PIS_CST_S",
+    "PIS_ALQ_S",
+    "COFINS_CST_S",
+    "COFINS_ALQ_S",
+    "COD_NATUREZA_CREDITO",
+    "COD_NATUREZA_RECEITA",
+    "IPI_VALOR",
+    "CODIGO_DESTINO",
+    "UF_FCP",
+    "ALQ_FCP",
+    "ALQ_FCPST",
+    "E_CEST",
+    "EI_CBENEF",
+    "S_CEST",
+    "SNC_CBENEF",
+]
+
+# Layout do relatorio de produtos nao alterados (mantem PRODUTO para referencia, exclui EAN2)
+COLUNAS_NAO_ALTERADOS_ERP: Final[list[str]] = [
+    "PRODUTO_ATIVO",
+    "PRODUTO",
+    *COLUNAS_LAYOUT_FINAL_ERP[1:],
+]
 
 # Colunas do ERP que devem ser preservadas como texto para nao perder zeros a esquerda
 COLUNAS_TEXTO_ERP: Final[list[str]] = [
     "PRODUTO_ATIVO",
     "PRODUTO",
     "EAN",
-    "EAN2",
     "PR_NOME",
     "EI_CST",
     "SNC_CST",
