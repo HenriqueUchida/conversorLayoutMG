@@ -91,24 +91,24 @@ function reiniciar() {
 </script>
 
 <template>
-  <div class="min-h-screen bg-slate-50">
-    <header class="border-b border-slate-200 bg-white">
+  <div class="min-h-screen bg-slate-100">
+    <header class="border-b border-slate-800 bg-slate-900 text-white shadow-sm">
       <div class="mx-auto flex max-w-6xl flex-col gap-3 px-4 py-5 sm:flex-row sm:items-center sm:justify-between sm:px-6">
         <div>
           <div class="flex items-center gap-2.5">
-            <h1 class="text-xl font-bold tracking-tight text-slate-900">Conversor Layout MG</h1>
-            <span class="rounded-full bg-indigo-100 px-2.5 py-0.5 text-xs font-semibold text-indigo-700">
+            <h1 class="text-xl font-bold tracking-tight text-white">Conversor Layout MG</h1>
+            <span class="rounded-full bg-indigo-500/25 px-2.5 py-0.5 text-xs font-bold text-indigo-200 ring-1 ring-indigo-400/40">
               v3.0
             </span>
           </div>
-          <p class="mt-0.5 text-sm text-slate-500">
+          <p class="mt-0.5 text-sm text-slate-300">
             Validação fiscal e conversão automática da planilha da contabilidade para o layout do ERP.
           </p>
         </div>
 
         <button
           type="button"
-          class="inline-flex items-center justify-center rounded-xl border border-slate-200 bg-white px-3.5 py-2 text-xs font-semibold text-slate-700 hover:bg-slate-50"
+          class="inline-flex items-center justify-center rounded-xl border border-slate-700 bg-slate-800 px-3.5 py-2 text-xs font-semibold text-slate-100 transition-colors hover:bg-slate-700"
           @click="mostrarRegras = !mostrarRegras"
         >
           {{ mostrarRegras ? 'Ocultar regras aplicadas' : 'Ver regras aplicadas' }}
@@ -119,9 +119,9 @@ function reiniciar() {
     <main class="mx-auto max-w-6xl space-y-6 px-4 py-6 sm:px-6">
       <section
         v-if="mostrarRegras"
-        class="rounded-2xl border border-indigo-100 bg-indigo-50/50 p-5 text-sm text-slate-700"
+        class="rounded-2xl border border-indigo-300 bg-indigo-50 p-5 text-sm text-slate-800 shadow-sm"
       >
-        <h2 class="text-sm font-semibold text-indigo-950">Resumo das regras fiscais aplicadas</h2>
+        <h2 class="text-sm font-bold text-indigo-950">Resumo das regras fiscais aplicadas</h2>
         <ul class="mt-2.5 grid grid-cols-1 gap-2 md:grid-cols-2">
           <li>• <strong>Cabeçalho original MG</strong>: lido direto em 3 linhas, ignorando IBS/CBS.</li>
           <li>• <strong>NCM</strong>: 8 dígitos obrigatórios (7 dígitos recebem zero à esquerda).</li>
@@ -157,7 +157,7 @@ function reiniciar() {
           <button
             type="button"
             data-testid="btn-processar"
-            class="inline-flex items-center justify-center gap-2 rounded-xl bg-indigo-600 px-5 py-2.5 text-sm font-semibold text-white shadow-xs transition-colors hover:bg-indigo-700 disabled:cursor-not-allowed disabled:bg-slate-300"
+            class="inline-flex items-center justify-center gap-2 rounded-xl bg-indigo-700 px-5 py-2.5 text-sm font-semibold text-white shadow-sm transition-colors hover:bg-indigo-800 disabled:cursor-not-allowed disabled:bg-slate-400"
             :disabled="!podeEnviar"
             @click="executarProcessamento"
           >
@@ -176,7 +176,7 @@ function reiniciar() {
           <button
             type="button"
             data-testid="btn-validar"
-            class="inline-flex items-center justify-center rounded-xl border border-slate-300 bg-white px-4 py-2.5 text-sm font-semibold text-slate-700 transition-colors hover:bg-slate-50 disabled:cursor-not-allowed disabled:opacity-50"
+            class="inline-flex items-center justify-center rounded-xl border border-slate-300 bg-white px-4 py-2.5 text-sm font-semibold text-slate-800 shadow-xs transition-colors hover:bg-slate-50 disabled:cursor-not-allowed disabled:opacity-50"
             :disabled="!podeEnviar"
             @click="executarValidacaoLayout"
           >
@@ -187,7 +187,7 @@ function reiniciar() {
         <button
           v-if="arquivoMg || arquivoErp || resultado"
           type="button"
-          class="text-sm font-medium text-slate-500 hover:text-slate-700 disabled:opacity-50"
+          class="text-sm font-semibold text-slate-600 hover:text-slate-900 hover:underline disabled:opacity-50"
           :disabled="ocupado"
           @click="reiniciar"
         >
@@ -197,7 +197,7 @@ function reiniciar() {
 
       <div
         v-if="processando"
-        class="rounded-xl border border-indigo-200 bg-indigo-50 px-4 py-3 text-sm text-indigo-900"
+        class="rounded-xl border border-indigo-300 border-l-4 border-l-indigo-600 bg-indigo-50 px-4 py-3 text-sm text-indigo-950 shadow-xs"
       >
         Validando regras fiscais, realizando cruzamento com o ERP e gerando os 5 arquivos de saída.
         Em planilhas grandes (40 mil a 80 mil linhas), esta etapa pode levar cerca de 30 segundos.
@@ -205,7 +205,7 @@ function reiniciar() {
 
       <div
         v-if="validacaoOk"
-        class="rounded-xl border border-emerald-200 bg-emerald-50 px-4 py-3 text-sm text-emerald-900"
+        class="rounded-xl border border-emerald-300 border-l-4 border-l-emerald-600 bg-emerald-50 px-4 py-3 text-sm text-emerald-950 shadow-xs"
       >
         <strong>Layout validado:</strong> {{ validacaoOk.mensagem }}
       </div>
@@ -213,7 +213,7 @@ function reiniciar() {
       <div
         v-if="erroGeral"
         role="alert"
-        class="rounded-xl border border-rose-200 bg-rose-50 px-4 py-3 text-sm text-rose-900"
+        class="rounded-xl border border-rose-300 border-l-4 border-l-rose-600 bg-rose-50 px-4 py-3 text-sm text-rose-950 shadow-xs"
       >
         <strong>Erro:</strong> {{ erroGeral }}
       </div>
@@ -221,20 +221,20 @@ function reiniciar() {
       <section
         v-if="erroLayout"
         role="alert"
-        class="rounded-2xl border border-rose-200 bg-rose-50 p-5 text-sm text-rose-900"
+        class="rounded-2xl border border-rose-300 border-l-4 border-l-rose-600 bg-rose-50 p-5 text-sm text-rose-950 shadow-sm"
       >
-        <h2 class="font-semibold">{{ erroLayout.mensagem }}</h2>
+        <h2 class="font-bold">{{ erroLayout.mensagem }}</h2>
         <div class="mt-3 grid grid-cols-1 gap-4 md:grid-cols-2">
-          <div v-if="erroLayout.mg.length > 0" class="rounded-xl bg-white/80 p-3.5">
-            <p class="font-semibold text-rose-800">Colunas faltantes na Contabilidade (MG):</p>
-            <ul class="mt-1.5 list-disc space-y-1 pl-5 text-xs">
+          <div v-if="erroLayout.mg.length > 0" class="rounded-xl border border-rose-200 bg-white p-3.5">
+            <p class="font-bold text-rose-900">Colunas faltantes na Contabilidade (MG):</p>
+            <ul class="mt-1.5 list-disc space-y-1 pl-5 text-xs font-medium text-rose-800">
               <li v-for="col in erroLayout.mg" :key="col">{{ col }}</li>
             </ul>
           </div>
 
-          <div v-if="erroLayout.erp.length > 0" class="rounded-xl bg-white/80 p-3.5">
-            <p class="font-semibold text-rose-800">Colunas faltantes no ERP:</p>
-            <ul class="mt-1.5 list-disc space-y-1 pl-5 text-xs">
+          <div v-if="erroLayout.erp.length > 0" class="rounded-xl border border-rose-200 bg-white p-3.5">
+            <p class="font-bold text-rose-900">Colunas faltantes no ERP:</p>
+            <ul class="mt-1.5 list-disc space-y-1 pl-5 text-xs font-medium text-rose-800">
               <li v-for="col in erroLayout.erp" :key="col">{{ col }}</li>
             </ul>
           </div>
@@ -251,6 +251,7 @@ function reiniciar() {
 
         <InconsistenciasTable
           v-if="resultado.resumo.total_inconsistencias > 0"
+          :job-id="resultado.job_id"
           :total-inconsistencias="resultado.resumo.total_inconsistencias"
           :resumo-motivos="resultado.resumo_motivos_inconsistencia"
           :previa-inconsistencias="resultado.previa_inconsistencias"

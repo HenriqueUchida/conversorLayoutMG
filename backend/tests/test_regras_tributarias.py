@@ -188,8 +188,18 @@ def test_icms_regras_por_cst_inconsistentes():
             _linha_valida(EAN="3", CST_ICMS="20", ALIQUOTA_ICMS="18", REDUCAO_ICMS="0", CBENEF="-"),
             # CST 40 com aliquota > 0 e sem cBenef
             _linha_valida(EAN="4", CST_ICMS="40", ALIQUOTA_ICMS="12", REDUCAO_ICMS="0", CBENEF=None),
-            # CST 60 sem CEST
-            _linha_valida(EAN="5", CST_ICMS="60", ALIQUOTA_ICMS="18", REDUCAO_ICMS="0", CEST=None),
+            # CST 60 sem CEST (PIS/COFINS 1 digito deve sair normalizado com 2 digitos nas inconsistencias)
+            _linha_valida(
+                EAN="5",
+                CST_ICMS="60",
+                ALIQUOTA_ICMS="18",
+                REDUCAO_ICMS="0",
+                CEST=None,
+                CST_PIS="6",
+                ALIQUOTA_PIS="0",
+                CST_COFINS="6",
+                ALIQUOTA_COFINS="0",
+            ),
             # CST 60 com CEST '-'
             _linha_valida(EAN="6", CST_ICMS="60", CEST="-"),
             # CST 90 (sempre inconsistencia, mesmo com aliquota e cBenef)
@@ -216,6 +226,8 @@ def test_icms_regras_por_cst_inconsistentes():
     assert "CST 40 exige alíquota de ICMS igual a zero" in motivos[3]
     assert "CST 40 exige cBenef preenchido" in motivos[3]
     assert "CST 60 exige CEST preenchido" in motivos[4]
+    assert res.df_inconsistencias.loc[4, "CST_PIS"] == "06"
+    assert res.df_inconsistencias.loc[4, "CST_COFINS"] == "06"
     assert "CST 60 exige CEST preenchido" in motivos[5]
     assert "CST ICMS 90 não permitido" in motivos[6]
     assert "CST ICMS nulo" in motivos[7]
@@ -280,6 +292,8 @@ def test_multiplos_erros_na_mesma_linha_preserva_valores_originais():
     linha = res.df_inconsistencias.iloc[0]
     assert linha["NCM_VALIDADO"] == "1234"
     assert linha["CST_ICMS"] == "90"
+    assert linha["CST_PIS"] == "01"
+    assert linha["CST_COFINS"] == "01"
     assert "NCM deve possuir 8 posições" in linha["MOTIVO"]
     assert "CST ICMS 90 não permitido" in linha["MOTIVO"]
     assert "CST PIS/COFINS 01 exige PIS 1,65% e COFINS 7,6%" in linha["MOTIVO"]

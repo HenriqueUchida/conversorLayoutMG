@@ -17,6 +17,8 @@ class ValidacaoLayoutResponse(BaseModel):
 
 class ResumoProcessamentoResponse(BaseModel):
     total_erp: int
+    ativos_erp: int
+    inativos_erp: int
     total_mg: int
     total_mg_validos_pre_merge: int
     total_atualizados: int
@@ -54,3 +56,10 @@ class ProcessamentoResponse(BaseModel):
     total_previa_inconsistencias: int
     previa_inconsistencias: list[dict[str, Any]]
     arquivos: list[ArquivoDownloadInfo]
+
+
+class ConsultaInconsistenciasResponse(BaseModel):
+    total_geral: int
+    total_filtrado: int
+    limite: int
+    itens: list[dict[str, Any]]

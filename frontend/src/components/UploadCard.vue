@@ -50,10 +50,10 @@ function limparArquivo() {
 </script>
 
 <template>
-  <div class="rounded-2xl border border-slate-200 bg-white p-5 shadow-xs">
+  <div class="rounded-2xl border border-slate-300 bg-white p-5 shadow-sm">
     <div class="mb-3">
-      <h2 class="text-base font-semibold text-slate-900">{{ titulo }}</h2>
-      <p class="mt-0.5 text-sm text-slate-500">{{ subtitulo }}</p>
+      <h2 class="text-base font-bold text-slate-900">{{ titulo }}</h2>
+      <p class="mt-0.5 text-sm text-slate-600">{{ subtitulo }}</p>
     </div>
 
     <label
@@ -62,10 +62,10 @@ function limparArquivo() {
       :class="[
         disabled ? 'cursor-not-allowed opacity-60' : '',
         arrastando
-          ? 'border-indigo-500 bg-indigo-50/70'
+          ? 'border-indigo-600 bg-indigo-50'
           : arquivo
-            ? 'border-emerald-300 bg-emerald-50/40 hover:border-emerald-400'
-            : 'border-slate-300 bg-slate-50/60 hover:border-indigo-400 hover:bg-indigo-50/30',
+            ? 'border-emerald-500 bg-emerald-50/70 hover:border-emerald-600'
+            : 'border-slate-300 bg-slate-50 hover:border-indigo-500 hover:bg-indigo-50/50',
       ]"
       @dragover.prevent="!disabled && (arrastando = true)"
       @dragleave.prevent="arrastando = false"
@@ -82,34 +82,34 @@ function limparArquivo() {
       />
 
       <template v-if="!arquivo">
-        <div class="mb-2 flex h-10 w-10 items-center justify-center rounded-full bg-indigo-100 text-indigo-600">
+        <div class="mb-2 flex h-10 w-10 items-center justify-center rounded-full bg-indigo-600 text-white shadow-xs">
           <svg class="h-5 w-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
             <path stroke-linecap="round" stroke-linejoin="round" d="M12 16V4m0 0l-4 4m4-4l4 4M4 16v2a2 2 0 002 2h12a2 2 0 002-2v-2" />
           </svg>
         </div>
-        <p class="text-sm font-medium text-slate-700">
-          Arraste o arquivo <span class="font-semibold text-indigo-600">.xlsx</span> ou clique para selecionar
+        <p class="text-sm font-semibold text-slate-800">
+          Arraste o arquivo <span class="text-indigo-700">.xlsx</span> ou clique para selecionar
         </p>
-        <p class="mt-1 text-xs text-slate-400">Somente planilhas Excel (.xlsx)</p>
+        <p class="mt-1 text-xs font-medium text-slate-500">Somente planilhas Excel (.xlsx)</p>
       </template>
 
       <template v-else>
-        <div class="mb-2 flex h-10 w-10 items-center justify-center rounded-full bg-emerald-100 text-emerald-700">
-          <svg class="h-5 w-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+        <div class="mb-2 flex h-10 w-10 items-center justify-center rounded-full bg-emerald-600 text-white shadow-xs">
+          <svg class="h-5 w-5" fill="none" stroke="currentColor" stroke-width="2.5" viewBox="0 0 24 24">
             <path stroke-linecap="round" stroke-linejoin="round" d="M5 13l4 4L19 7" />
           </svg>
         </div>
-        <p class="max-w-full truncate text-sm font-semibold text-slate-900" :title="arquivo.name">
+        <p class="max-w-full truncate text-sm font-bold text-slate-900" :title="arquivo.name">
           {{ arquivo.name }}
         </p>
-        <p class="mt-0.5 text-xs text-slate-500">{{ formatarTamanho(arquivo.size) }}</p>
+        <p class="mt-0.5 text-xs font-medium text-slate-600">{{ formatarTamanho(arquivo.size) }}</p>
       </template>
     </label>
 
     <div v-if="arquivo" class="mt-3 flex justify-end">
       <button
         type="button"
-        class="text-xs font-medium text-rose-600 hover:text-rose-700 disabled:opacity-50"
+        class="text-xs font-semibold text-rose-700 hover:text-rose-900 hover:underline disabled:opacity-50"
         :disabled="disabled"
         @click="limparArquivo"
       >
@@ -117,7 +117,7 @@ function limparArquivo() {
       </button>
     </div>
 
-    <p v-if="erroLocal" class="mt-2 text-xs font-medium text-rose-600">
+    <p v-if="erroLocal" class="mt-2 text-xs font-semibold text-rose-700">
       {{ erroLocal }}
     </p>
   </div>

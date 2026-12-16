@@ -1,14 +1,13 @@
-"""Rotas de processamento completo e download dos arquivos gerados por job_id."""
+"""Rotas de processamento completo, consulta de inconsistencias e download por job_id."""
 
 from dataclasses import asdict
-import math
-from typing import Any
-from fastapi import APIRouter, File, HTTPException, UploadFile
+from fastapi import APIRouter, File, HTTPException, Query, UploadFile
 from fastapi.responses import FileResponse, Response
 import pandas as pd
 
 from schemas import (
     ArquivoDownloadInfo,
+    ConsultaInconsistenciasResponse,
     MotivoContagem,
     ProcessamentoResponse,
     ResumoProcessamentoResponse,
@@ -19,9 +18,11 @@ from services.armazenamento import (
     ROTULOS_ARQUIVOS,
     TIPOS_ARQUIVOS_INDIVIDUAIS,
     TipoArquivoInvalidoError,
+    consultar_inconsistencias_job,
     gerar_zip_job,
     obter_arquivo_job,
     salvar_job_processamento,
+    serializar_dataframe_registros,
 )
 from services.leitura import (
     ErroLayoutPlanilha,
@@ -46,32 +47,6 @@ def _ler_bytes_upload(arquivo: UploadFile, rotulo: str) -> bytes:
             detail=f"O arquivo enviado para a planilha {rotulo} está vazio.",
         )
     return conteudo
-
-
-def _sanitizar_valor_json(valor: object) -> Any:
-    """Converte pd.NA, NaN, inf e escalares NumPy em valores estritamente validos em JSON."""
-    if valor is None:
-        return None
-    try:
-        if pd.isna(valor):
-            return None
-    except (TypeError, ValueError):
-        pass
-    if hasattr(valor, "item"):
-        valor = valor.item()
-    if isinstance(valor, float) and not math.isfinite(valor):
-        return None
-    return valor
-
-
-def _serializar_previa(df: pd.DataFrame, limite: int) -> list[dict[str, Any]]:
-    if df.empty:
-        return []
-    registros = df.head(limite).to_dict(orient="records")
-    return [
-        {str(col): _sanitizar_valor_json(val) for col, val in linha.items()}
-        for linha in registros
-    ]
 
 
 def _agrupar_motivos(df_inconsistencias: pd.DataFrame, limite: int) -> list[MotivoContagem]:
@@ -163,7 +138,9 @@ def processar_planilhas(
         )
     )
 
-    previa = _serializar_previa(resultado.df_inconsistencias, LIMITE_PREVIA_INCONSISTENCIAS)
+    previa = serializar_dataframe_registros(
+        resultado.df_inconsistencias, limite=LIMITE_PREVIA_INCONSISTENCIAS
+    )
 
     return ProcessamentoResponse(
         sucesso=True,
@@ -176,6 +153,29 @@ def processar_planilhas(
         total_previa_inconsistencias=len(previa),
         previa_inconsistencias=previa,
         arquivos=arquivos_info,
+    )
+
+
+@router.get("/jobs/{job_id}/inconsistencias", response_model=ConsultaInconsistenciasResponse)
+def listar_inconsistencias(
+    job_id: str,
+    motivo: str | None = Query(default=None),
+    busca: str | None = Query(default=None),
+    limite: int = Query(default=LIMITE_PREVIA_INCONSISTENCIAS, ge=1, le=500),
+) -> ConsultaInconsistenciasResponse:
+    """Consulta e filtra todas as inconsistencias de um job por motivo e/ou termo de busca."""
+    try:
+        total_geral, total_filtrado, itens = consultar_inconsistencias_job(
+            job_id, motivo=motivo, busca=busca, limite=limite
+        )
+    except JobNaoEncontradoError as exc:
+        raise HTTPException(status_code=404, detail=str(exc)) from exc
+
+    return ConsultaInconsistenciasResponse(
+        total_geral=total_geral,
+        total_filtrado=total_filtrado,
+        limite=limite,
+        itens=itens,
     )
 
 

@@ -235,6 +235,8 @@ def test_processar_fluxo_completo_e_downloads_incluindo_zip(client: TestClient):
 
     resumo = body["resumo"]
     assert resumo["total_erp"] == 4
+    assert resumo["ativos_erp"] == 4
+    assert resumo["inativos_erp"] == 0
     assert resumo["total_mg"] == 5
     assert resumo["total_atualizados"] == 1
     assert resumo["total_nao_alterados"] == 3
@@ -248,7 +250,30 @@ def test_processar_fluxo_completo_e_downloads_incluindo_zip(client: TestClient):
 
     assert body["total_previa_inconsistencias"] == 4
     assert len(body["previa_inconsistencias"]) == 4
-    assert len(body["resumo_motivos_inconsistencia"]) == 3
+    motivos_map = {m["motivo"]: m["quantidade"] for m in body["resumo_motivos_inconsistencia"]}
+    assert motivos_map["Mais de uma tributação para o mesmo produto"] == 2
+    assert motivos_map["CST ICMS 90 não permitido"] == 1
+    assert motivos_map["EAN não encontrado na planilha do ERP"] == 1
+
+    # Consulta filtrada server-side de inconsistencias por motivo e busca
+    job_id = body["job_id"]
+    resp_filtro_motivo = client.get(
+        f"/api/jobs/{job_id}/inconsistencias",
+        params={"motivo": "Mais de uma tributação para o mesmo produto"},
+    )
+    assert resp_filtro_motivo.status_code == 200
+    dados_filtro = resp_filtro_motivo.json()
+    assert dados_filtro["total_geral"] == 4
+    assert dados_filtro["total_filtrado"] == 2
+    assert all(item["PRODUTO"] == "2002" for item in dados_filtro["itens"])
+
+    resp_busca = client.get(
+        f"/api/jobs/{job_id}/inconsistencias",
+        params={"busca": "7890000000090"},
+    )
+    assert resp_busca.status_code == 200
+    assert resp_busca.json()["total_filtrado"] == 1
+    assert resp_busca.json()["itens"][0]["MOTIVO"] == "CST ICMS 90 não permitido"
 
     # Verifica todos os 6 downloads (5 individuais + todos_zip)
     arquivos = {item["tipo"]: item for item in body["arquivos"]}

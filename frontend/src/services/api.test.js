@@ -1,6 +1,7 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import {
   ApiError,
+  buscarInconsistencias,
   formatarNumero,
   formatarTamanho,
   processarPlanilhas,
@@ -98,5 +99,30 @@ describe('cliente da API', () => {
     await expect(processarPlanilhas(arqMg, arqErp)).rejects.toMatchObject({
       status: 0,
     })
+  })
+
+  it('consulta inconsistencias filtradas em /api/jobs/{job_id}/inconsistencias', async () => {
+    const fetchMock = vi.fn().mockResolvedValue({
+      ok: true,
+      status: 200,
+      json: async () => ({
+        total_geral: 8739,
+        total_filtrado: 253,
+        limite: 200,
+        itens: [{ EAN: '7890000000011', PRODUTO: '2002', MOTIVO: 'Mais de uma tributação para o mesmo produto' }],
+      }),
+    })
+    vi.stubGlobal('fetch', fetchMock)
+
+    const resp = await buscarInconsistencias('a'.repeat(32), {
+      motivo: 'Mais de uma tributação para o mesmo produto',
+      busca: '2002',
+    })
+
+    expect(resp.total_filtrado).toBe(253)
+    const [url, options] = fetchMock.mock.calls[0]
+    expect(options.method).toBe('GET')
+    expect(url).toContain(`/api/jobs/${'a'.repeat(32)}/inconsistencias?`)
+    expect(url).toContain('busca=2002')
   })
 })

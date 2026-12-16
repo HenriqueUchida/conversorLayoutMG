@@ -48,7 +48,7 @@ Registro das decisões de negócio, regras fiscais e escolhas técnicas/arquitet
 1. **Cadastro atualizado (`.csv` e `.xlsx`)**: apenas registros íntegros que sofrerão alteração; mantém todas as colunas da planilha do ERP **eliminando apenas `PRODUTO`** (código interno) e colunas auxiliares (`EAN_MERGE`, etc.); todas as entradas herdadas do ERP (incluindo `E_CEST`); saídas atualizadas absolutamente pela MG (incluindo `S_CEST` e `SNC_CBENEF`); CSV separado por `;` com separador decimal `.` (mantendo padrão da v2).
 2. **`serao_alterados.xlsx`**: comparativo lado a lado (Antes × Depois) para validação humana antes da importação no ERP.
 3. **`nao_alterados.xlsx`**: produtos do ERP que não serão atualizados.
-4. **`inconsistencias.xlsx`**: consolidação de todas as rejeições (pré-merge e pós-merge) com coluna `MOTIVO`, pronta para devolução à contabilidade.
+4. **`inconsistencias.xlsx`**: consolidação de todas as rejeições (pré-merge e pós-merge) com coluna `PRODUTO` preenchida via ERP (sempre que o EAN existir no ERP) e coluna `MOTIVO` padronizada (conflitos de múltiplos EANs registrados como `"Mais de uma tributação para o mesmo produto"`, ordenados por `PRODUTO`), pronta para filtro e devolução à contabilidade.
 
 ---
 
@@ -58,5 +58,5 @@ Registro das decisões de negócio, regras fiscais e escolhas técnicas/arquitet
 - **API e processamento**: **FastAPI** + **pandas**, com **`python-calamine`** (engine Rust para leitura rápida de `.xlsx`) e **`xlsxwriter`** (escrita rápida de `.xlsx`), mitigando o gargalo de I/O das planilhas de 40k–80k linhas.
 - **Testes**: **`pytest`** + **`httpx`** (`TestClient` do FastAPI), com testes unitários independentes dos arquivos reais em `arquivos_testes/`.
 - **Frontend**: **Vue 3** (Vite) com **JavaScript** + **Tailwind CSS**.
-- **Persistência**: **sem banco de dados** na v3. Arquivos gerados em cada processamento serão salvos temporariamente em disco por `job_id` (UUID) com limpeza automática por TTL, servidos via endpoints de download.
+- **Persistência**: **sem banco de dados** na v3. Arquivos gerados e um índice JSON leve de inconsistências (para filtros server-side em `GET /api/jobs/{job_id}/inconsistencias`) são salvos temporariamente em disco por `job_id` (UUID) com limpeza automática por TTL.
 - **Infraestrutura**: **Docker** (`docker-compose.yml`) com 2 serviços: `backend` (FastAPI + Uvicorn) e `frontend` (build estático Vue servido via **Nginx** com proxy reverso `/api/*` → `backend`).

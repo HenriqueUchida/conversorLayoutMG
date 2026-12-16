@@ -135,6 +135,8 @@ def test_merge_sobrescreve_saidas_absolutamente_herda_entradas_e_remove_produto(
 
     # Contagens
     assert res.resumo.total_erp == 3
+    assert res.resumo.ativos_erp == 2
+    assert res.resumo.inativos_erp == 1
     assert res.resumo.total_atualizados == 2
     assert res.resumo.ativos_atualizados == 1
     assert res.resumo.inativos_atualizados == 1
@@ -247,13 +249,13 @@ def test_conflito_multiplos_eans_mesmo_produto_vs_igualdade_vs_unico_ean():
         "07890000000032",
     }
 
-    # P_CONF vai inteiro para inconsistencias com PRODUTO e campo divergente no MOTIVO
+    # P_CONF vai inteiro para inconsistencias com PRODUTO preenchido e motivo padronizado
     assert res.resumo.conflitos_produto_codigos == 1
     assert res.resumo.conflitos_produto_linhas == 2
     assert len(res.df_inconsistencias) == 2
     assert set(res.df_inconsistencias["PRODUTO"]) == {"P_CONF"}
     assert all(
-        "Conflito de tributação no código interno P_CONF" in m and "ALIQUOTA_ICMS" in m
+        m == "Mais de uma tributação para o mesmo produto"
         for m in res.df_inconsistencias["MOTIVO"]
     )
 
@@ -270,6 +272,7 @@ def test_todos_registros_mg_invalidos_no_pre_merge():
     assert res.df_serao_alterados.empty
     assert len(res.df_nao_alterados) == 1
     assert len(res.df_inconsistencias) == 1
+    assert res.df_inconsistencias.iloc[0]["PRODUTO"] == "1001"
     assert "CST ICMS 90 não permitido" in res.df_inconsistencias.iloc[0]["MOTIVO"]
 
 

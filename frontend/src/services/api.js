@@ -11,6 +11,14 @@ export class ApiError extends Error {
   }
 }
 
+async function lerJsonSeguro(response) {
+  try {
+    return await response.json()
+  } catch {
+    return null
+  }
+}
+
 async function enviarPlanilhas(endpoint, arquivoMg, arquivoErp) {
   const formData = new FormData()
   formData.append('arquivo_mg', arquivoMg)
@@ -29,12 +37,7 @@ async function enviarPlanilhas(endpoint, arquivoMg, arquivoErp) {
     )
   }
 
-  let body = null
-  try {
-    body = await response.json()
-  } catch {
-    body = null
-  }
+  const body = await lerJsonSeguro(response)
 
   if (!response.ok) {
     const detail = body?.detail
@@ -67,6 +70,34 @@ export function validarLayout(arquivoMg, arquivoErp) {
 
 export function processarPlanilhas(arquivoMg, arquivoErp) {
   return enviarPlanilhas('/api/processar', arquivoMg, arquivoErp)
+}
+
+export async function buscarInconsistencias(jobId, { motivo = '', busca = '', limite = 200 } = {}) {
+  const params = new URLSearchParams()
+  if (motivo) params.set('motivo', motivo)
+  if (busca) params.set('busca', busca)
+  if (limite) params.set('limite', String(limite))
+
+  const qs = params.toString()
+  const url = `${API_BASE}/api/jobs/${jobId}/inconsistencias${qs ? `?${qs}` : ''}`
+
+  let response
+  try {
+    response = await fetch(url, { method: 'GET' })
+  } catch {
+    throw new ApiError('Não foi possível consultar as inconsistências no servidor.', { status: 0 })
+  }
+
+  const body = await lerJsonSeguro(response)
+  if (!response.ok) {
+    const mensagem =
+      typeof body?.detail === 'string'
+        ? body.detail
+        : `Erro ao consultar inconsistências (HTTP ${response.status}).`
+    throw new ApiError(mensagem, { status: response.status, detail: body?.detail })
+  }
+
+  return body
 }
 
 export function montarUrlDownload(urlRelativa) {

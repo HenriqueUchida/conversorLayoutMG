@@ -177,6 +177,9 @@ def validar_regras_mg(df_mg: pd.DataFrame) -> ResultadoValidacaoMG:
 
     df_validos = df.loc[~tem_erro].reset_index(drop=True)
     df_inconsistencias = df_mg.iloc[indices_erro].copy().reset_index(drop=True)
+    for col_cst in ("CST_ICMS", "CST_PIS", "CST_COFINS"):
+        if col_cst in df_inconsistencias.columns:
+            df_inconsistencias[col_cst] = df.iloc[indices_erro][col_cst].reset_index(drop=True)
     df_inconsistencias["MOTIVO"] = pd.Series(motivos_por_linha, dtype="string")
 
     return ResultadoValidacaoMG(

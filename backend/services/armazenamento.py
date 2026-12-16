@@ -4,20 +4,33 @@ from dataclasses import dataclass
 from datetime import datetime
 from io import BytesIO
 import json
+import math
 import os
 from pathlib import Path
 import re
 import shutil
 import tempfile
 import time
+from typing import Any
 from uuid import uuid4
 import zipfile
+import pandas as pd
 
 from services.exportacao import exportar_resultado_para_diretorio
 from services.merge import ResultadoProcessamento
 
 _RE_JOB_ID = re.compile(r"^[0-9a-f]{32}$")
 _ARQUIVO_METADADOS = "metadata.json"
+_ARQUIVO_INDICE_INCONSISTENCIAS = "inconsistencias_index.json"
+
+_CAMPOS_BUSCA_INCONSISTENCIAS = (
+    "EAN",
+    "DESCRICAO",
+    "PRODUTO",
+    "NCM_VALIDADO",
+    "CST_ICMS",
+    "MOTIVO",
+)
 
 ROTULOS_ARQUIVOS: dict[str, str] = {
     "cadastro_atualizado_csv": "Cadastro Atualizado (.csv)",
@@ -56,6 +69,34 @@ class JobSalvo:
     sufixo_data: str
     expira_em_minutos: int
     caminhos: dict[str, Path]
+
+
+def sanitizar_valor_json(valor: object) -> Any:
+    """Converte pd.NA, NaN, inf e escalares NumPy em valores estritamente validos em JSON."""
+    if valor is None:
+        return None
+    try:
+        if pd.isna(valor):
+            return None
+    except (TypeError, ValueError):
+        pass
+    if hasattr(valor, "item"):
+        valor = valor.item()
+    if isinstance(valor, float) and not math.isfinite(valor):
+        return None
+    return valor
+
+
+def serializar_dataframe_registros(df: pd.DataFrame, limite: int | None = None) -> list[dict[str, Any]]:
+    """Serializa linhas de um DataFrame para lista de dicts estritamente compativeis com JSON."""
+    if df.empty:
+        return []
+    alvo = df.head(limite) if limite is not None else df
+    registros = alvo.to_dict(orient="records")
+    return [
+        {str(col): sanitizar_valor_json(val) for col, val in linha.items()}
+        for linha in registros
+    ]
 
 
 def obter_diretorio_jobs() -> Path:
@@ -131,7 +172,7 @@ def salvar_job_processamento(
     ttl_minutos: int | None = None,
     sufixo_data: str | None = None,
 ) -> JobSalvo:
-    """Exporta os 5 arquivos de um processamento para uma nova pasta identificada por job_id."""
+    """Exporta os 5 arquivos e o indice leve de inconsistencias para uma pasta job_id."""
     base = diretorio_base or obter_diretorio_jobs()
     ttl = ttl_minutos if ttl_minutos is not None else obter_ttl_minutos()
     limpar_jobs_expirados(base, ttl_minutos=ttl)
@@ -141,6 +182,13 @@ def salvar_job_processamento(
     pasta_job = base / job_id
 
     caminhos = exportar_resultado_para_diretorio(resultado, pasta_job, sufixo_data=data_str)
+
+    # Salva indice JSON leve de todas as inconsistencias para filtros rapidos na tela
+    registros_inc = serializar_dataframe_registros(resultado.df_inconsistencias)
+    (pasta_job / _ARQUIVO_INDICE_INCONSISTENCIAS).write_text(
+        json.dumps(registros_inc, ensure_ascii=False),
+        encoding="utf-8",
+    )
 
     metadados = {
         "job_id": job_id,
@@ -184,6 +232,47 @@ def _carregar_pasta_job_valida(
         raise JobNaoEncontradoError("Metadados do processamento indisponíveis.")
 
     return pasta_job, meta
+
+
+def consultar_inconsistencias_job(
+    job_id: str,
+    *,
+    motivo: str | None = None,
+    busca: str | None = None,
+    limite: int = 200,
+    diretorio_base: Path | None = None,
+    ttl_minutos: int | None = None,
+) -> tuple[int, int, list[dict[str, Any]]]:
+    """Filtra todas as inconsistencias de um job valido por motivo exato e/ou termo de busca."""
+    pasta_job, _ = _carregar_pasta_job_valida(
+        job_id, diretorio_base=diretorio_base, ttl_minutos=ttl_minutos
+    )
+
+    indice_path = pasta_job / _ARQUIVO_INDICE_INCONSISTENCIAS
+    if not indice_path.is_file():
+        return 0, 0, []
+
+    todos: list[dict[str, Any]] = json.loads(indice_path.read_text(encoding="utf-8"))
+    total_geral = len(todos)
+
+    motivo_limpo = motivo.strip() if motivo else ""
+    termo = busca.strip().lower() if busca else ""
+
+    filtrados = todos
+    if motivo_limpo:
+        filtrados = [linha for linha in filtrados if linha.get("MOTIVO") == motivo_limpo]
+
+    if termo:
+        filtrados = [
+            linha
+            for linha in filtrados
+            if any(
+                linha.get(campo) is not None and termo in str(linha.get(campo)).lower()
+                for campo in _CAMPOS_BUSCA_INCONSISTENCIAS
+            )
+        ]
+
+    return total_geral, len(filtrados), filtrados[:limite]
 
 
 def obter_arquivo_job(

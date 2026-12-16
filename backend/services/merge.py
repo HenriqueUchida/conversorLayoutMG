@@ -7,6 +7,8 @@ import pandas as pd
 
 from services.transform import gerar_ean_merge, limpar_serie_texto
 
+MOTIVO_CONFLITO_PRODUTO = "Mais de uma tributação para o mesmo produto"
+
 # Mapeamento absoluto das colunas fiscais de saida da MG -> colunas do ERP.
 # Todas as colunas de entrada do ERP (incluindo E_CEST) sao sempre herdadas intactas.
 MAPA_SAIDA_MG_PARA_ERP: dict[str, str] = {
@@ -60,6 +62,8 @@ class ResumoProcessamento:
     """Metricas consolidadas do processamento para exibicao na API e no frontend."""
 
     total_erp: int
+    ativos_erp: int
+    inativos_erp: int
     total_mg: int
     total_mg_validos_pre_merge: int
     total_atualizados: int
@@ -132,26 +136,21 @@ def _formatar_colunas_erp(df: pd.DataFrame) -> pd.DataFrame:
     return _converter_colunas_numericas(df, COLUNAS_NUMERICAS_ERP)
 
 
-def _detectar_conflitos_por_produto(
+def _detectar_produtos_conflitantes(
     df_matched: pd.DataFrame,
-    colunas_novo_para_rotulo: dict[str, str],
-) -> dict[str, list[str]]:
-    """Identifica codigos internos (PRODUTO) com multiplos EANs e tributacao divergente.
-
-    Retorna {codigo_produto: [campos_divergentes]}.
-    """
+    colunas_checar: list[str],
+) -> set[str]:
+    """Identifica codigos internos (PRODUTO) com multiplos EANs e tributacao divergente."""
     if df_matched.empty or "PRODUTO" not in df_matched.columns:
-        return {}
+        return set()
 
     contagem = df_matched["PRODUTO"].dropna().value_counts()
     produtos_multiplos = contagem[contagem > 1].index
     if len(produtos_multiplos) == 0:
-        return {}
+        return set()
 
-    colunas_checar = list(colunas_novo_para_rotulo.keys())
     sub = df_matched.loc[df_matched["PRODUTO"].isin(produtos_multiplos), ["PRODUTO", *colunas_checar]].copy()
 
-    # Normaliza cada coluna para comparacao exata (floats arredondados e NA unificado)
     for col in colunas_checar:
         if pd.api.types.is_numeric_dtype(sub[col]):
             arred = sub[col].round(6)
@@ -160,19 +159,8 @@ def _detectar_conflitos_por_produto(
             sub[col] = sub[col].astype("object").where(sub[col].notna(), _SENTINELA_NA).astype(str)
 
     nunique_por_prod = sub.groupby("PRODUTO", sort=False)[colunas_checar].nunique(dropna=False)
-    matriz_conflito = nunique_por_prod.gt(1)
-    produtos_com_erro = matriz_conflito.any(axis=1)
-
-    conflitos: dict[str, list[str]] = {}
-    for prod, linha_bool in matriz_conflito.loc[produtos_com_erro].iterrows():
-        campos_div = [
-            colunas_novo_para_rotulo[col]
-            for col in colunas_checar
-            if bool(linha_bool[col])
-        ]
-        conflitos[str(prod)] = campos_div
-
-    return conflitos
+    produtos_com_erro = nunique_por_prod.gt(1).any(axis=1)
+    return {str(prod) for prod in produtos_com_erro[produtos_com_erro].index}
 
 
 def _montar_serao_alterados(df_ok: pd.DataFrame) -> pd.DataFrame:
@@ -244,30 +232,52 @@ def executar_merge_e_regras_pos_merge(
     erp["PRODUTO_ATIVO"] = limpar_serie_texto(erp["PRODUTO_ATIVO"]).str.upper()
     erp["EAN_MERGE"] = gerar_ean_merge(erp["EAN"])
 
+    # Mapa completo EAN_MERGE -> PRODUTO do ERP para enriquecer todas as inconsistencias
+    mapa_ean_para_produto_erp = (
+        erp.loc[erp["EAN_MERGE"].notna() & erp["PRODUTO"].notna(), ["EAN_MERGE", "PRODUTO"]]
+        .drop_duplicates(subset=["EAN_MERGE"])
+        .set_index("EAN_MERGE")["PRODUTO"]
+        .to_dict()
+    )
+
     mg_validos = df_mg_validos.copy().reset_index(drop=True)
     if "EAN_MERGE" not in mg_validos.columns:
         mg_validos["EAN_MERGE"] = gerar_ean_merge(mg_validos["EAN"])
 
-    colunas_mg_base = list(df_inconsistencias_pre.columns) if len(df_inconsistencias_pre.columns) > 0 else list(mg_validos.columns)
+    colunas_mg_base = (
+        list(df_inconsistencias_pre.columns)
+        if len(df_inconsistencias_pre.columns) > 0
+        else list(mg_validos.columns)
+    )
+
+    # Enriquece inconsistencias pre-merge com o codigo interno (PRODUTO) do ERP quando o EAN existir
+    df_inc_pre_enriquecido = df_inconsistencias_pre.copy()
+    if not df_inc_pre_enriquecido.empty and "EAN" in df_inc_pre_enriquecido.columns:
+        eans_pre = gerar_ean_merge(df_inc_pre_enriquecido["EAN"])
+        df_inc_pre_enriquecido["PRODUTO"] = eans_pre.map(mapa_ean_para_produto_erp)
 
     # 1. Separar registros validos da MG cujo EAN nao existe no ERP -> inconsistencias
     eans_erp = set(erp["EAN_MERGE"].dropna().tolist())
     mask_nao_encontrados = ~mg_validos["EAN_MERGE"].isin(eans_erp)
 
-    df_nao_encontrados = mg_validos.loc[mask_nao_encontrados].drop(columns=["EAN_MERGE"], errors="ignore").copy()
+    df_nao_encontrados = (
+        mg_validos.loc[mask_nao_encontrados]
+        .drop(columns=["EAN_MERGE"], errors="ignore")
+        .copy()
+    )
     if not df_nao_encontrados.empty:
         df_nao_encontrados["MOTIVO"] = "EAN não encontrado na planilha do ERP"
 
     mg_encontrados = mg_validos.loc[~mask_nao_encontrados].copy()
 
     # 2. Preparar colunas de saida da MG com sufixo _NOVO e fazer merge how='left'
-    colunas_novo_para_rotulo: dict[str, str] = {}
     renomear_mg: dict[str, str] = {}
+    colunas_novo_checar: list[str] = []
     for col_mg, col_erp in MAPA_SAIDA_MG_PARA_ERP.items():
         if col_mg in mg_encontrados.columns:
             col_novo = f"{col_erp}_NOVO"
             renomear_mg[col_mg] = col_novo
-            colunas_novo_para_rotulo[col_novo] = col_mg
+            colunas_novo_checar.append(col_novo)
 
     mg_para_merge = mg_encontrados[["EAN_MERGE", *renomear_mg.keys()]].rename(columns=renomear_mg)
 
@@ -282,31 +292,26 @@ def executar_merge_e_regras_pos_merge(
     df_matched = df_merged.loc[mask_matched]
 
     # 3. Validar conflitos de tributacao entre multiplos EANs do mesmo codigo interno (PRODUTO)
-    conflitos_produto = _detectar_conflitos_por_produto(df_matched, colunas_novo_para_rotulo)
-    produtos_conflitantes = set(conflitos_produto.keys())
+    produtos_conflitantes = _detectar_produtos_conflitantes(df_matched, colunas_novo_checar)
 
-    mask_conflito_erp = mask_matched & df_merged["PRODUTO"].isin(produtos_conflitantes).fillna(False).to_numpy(dtype=bool)
+    mask_conflito_erp = (
+        mask_matched
+        & df_merged["PRODUTO"].isin(produtos_conflitantes).fillna(False).to_numpy(dtype=bool)
+    )
     mask_ok_erp = mask_matched & ~mask_conflito_erp
 
-    # Monta linhas de conflito para o relatorio de inconsistencias usando os dados da MG + PRODUTO
+    # Monta linhas de conflito ordenadas por PRODUTO para facilitar comparacao lado a lado
     if produtos_conflitantes:
-        mapa_ean_para_prod = (
-            df_merged.loc[mask_conflito_erp, ["EAN_MERGE", "PRODUTO"]]
-            .drop_duplicates(subset=["EAN_MERGE"])
-            .set_index("EAN_MERGE")["PRODUTO"]
-            .to_dict()
-        )
+        eans_conflito = set(df_merged.loc[mask_conflito_erp, "EAN_MERGE"].dropna().tolist())
         df_conflitos_mg = mg_encontrados.loc[
-            mg_encontrados["EAN_MERGE"].isin(mapa_ean_para_prod.keys())
+            mg_encontrados["EAN_MERGE"].isin(eans_conflito)
         ].copy()
-        df_conflitos_mg["PRODUTO"] = df_conflitos_mg["EAN_MERGE"].map(mapa_ean_para_prod)
-        df_conflitos_mg["MOTIVO"] = df_conflitos_mg["PRODUTO"].map(
-            lambda prod: (
-                f"Conflito de tributação no código interno {prod} "
-                f"(campos divergentes: {', '.join(conflitos_produto[str(prod)])})"
-            )
+        df_conflitos_mg["PRODUTO"] = df_conflitos_mg["EAN_MERGE"].map(mapa_ean_para_produto_erp)
+        df_conflitos_mg["MOTIVO"] = MOTIVO_CONFLITO_PRODUTO
+        df_conflitos_mg = (
+            df_conflitos_mg.sort_values(by=["PRODUTO", "EAN"], kind="mergesort")
+            .drop(columns=["EAN_MERGE"], errors="ignore")
         )
-        df_conflitos_mg = df_conflitos_mg.drop(columns=["EAN_MERGE"], errors="ignore")
     else:
         df_conflitos_mg = pd.DataFrame()
 
@@ -331,16 +336,20 @@ def executar_merge_e_regras_pos_merge(
 
     # 7. Consolidacao de todas as inconsistencias
     df_inconsistencias = _consolidar_inconsistencias(
-        [df_inconsistencias_pre, df_nao_encontrados, df_conflitos_mg],
+        [df_inc_pre_enriquecido, df_nao_encontrados, df_conflitos_mg],
         colunas_mg_base=colunas_mg_base,
     )
 
+    ativos_erp = int((erp["PRODUTO_ATIVO"] == "S").sum())
+    inativos_erp = int((erp["PRODUTO_ATIVO"] == "N").sum())
     ativos_atualizados = int((df_ok_bruto["PRODUTO_ATIVO"] == "S").sum())
     inativos_atualizados = int((df_ok_bruto["PRODUTO_ATIVO"] == "N").sum())
     ativos_nao_alterados = int((df_nao_alterados["PRODUTO_ATIVO"] == "S").sum())
 
     resumo = ResumoProcessamento(
         total_erp=len(erp),
+        ativos_erp=ativos_erp,
+        inativos_erp=inativos_erp,
         total_mg=len(mg_validos) + len(df_inconsistencias_pre),
         total_mg_validos_pre_merge=len(mg_validos),
         total_atualizados=len(df_atualizados),
