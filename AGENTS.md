@@ -39,6 +39,7 @@ O que esperar da aplicação:
     **A alíquota tem que bater com o CST:**
         **CST 01 (regime não cumulativo, tributado): PIS 1,65% e COFINS 7,6%.**
         **CST 04 (monofásico) e CST 06 (alíquota zero): alíquotas 0 nos dois.**
+        **CST 07 (isentos): alíquotas 0 nos dois.**
     **Qualquer linha com CST 01 e alíquota zero, ou com CST 04/06 e alíquota maior que zero, é erro.**
 
     # Merge
